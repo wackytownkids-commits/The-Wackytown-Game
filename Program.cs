@@ -11,7 +11,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         try
         {
-            Application.Run(new LauncherForm());
+            Application.Run(new UpdateForm());
         }
         catch (Exception ex)
         {

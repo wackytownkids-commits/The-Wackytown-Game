@@ -1,76 +1,67 @@
 # Wackytown Launcher
 
-Auto-updating launcher for **The Wackytown Game**. Distributed as a single-file
-Windows executable. On startup it checks the project's GitHub Releases for a
-newer game build and offers to download/install before launching the game.
+A small Windows launcher that auto-updates the Unity game **The Wackytown**
+from GitHub Releases. Players install the launcher exe once; it keeps the
+game patched on every run.
 
 ## How it works
 
-1. User runs `Wackytown Launcher.exe` (sits next to the Unity build).
-2. Launcher hits `GET https://api.github.com/repos/{owner}/{repo}/releases/latest`.
-3. It looks for an asset named `wackytown-game-v{version}.zip`.
-4. Compares the release tag to `version.txt` in the install dir (defaults to `0.0.0`).
-5. If newer, shows a small dialog: **Update Now** / **Play Anyway**.
-   - **Update Now** → downloads zip to `%TEMP%`, extracts over the install dir,
-     writes new version to `version.txt`, launches the game, exits.
-   - **Play Anyway** → launches the game with the existing files, exits.
-6. If up-to-date, launches the game after a brief flash.
-7. If GitHub is unreachable, launches the local copy. (On first run with no
-   internet AND no game installed, shows an error and exits.)
+On launch, the launcher:
 
-The launcher's own `.exe` is **never** overwritten by an update — only the game
-files inside the install dir are replaced. Self-updating the launcher is out of
-scope for v1.
+1. Reads the local `version.txt` next to the launcher (default `0.0.0` if
+   missing).
+2. Calls
+   `https://api.github.com/repos/wackytownkids-commits/The-Wackytown-Game/releases/latest`
+   and finds an asset named `wackytown-game-v{version}.zip`.
+3. Compares the remote tag to the local version.
+4. If newer (or the game isn't installed yet), shows a small dialog with
+   **Update Now** / **Play Anyway** buttons.
+5. **Update Now** downloads the zip to `%TEMP%`, extracts over the launcher's
+   directory, writes the new `version.txt`, launches the game, and exits.
+6. **Play Anyway** (or no update available) just runs `The Wackytown Game.exe`
+   and exits.
+
+The launcher's own `.exe` is **never** overwritten by an update — only the
+game files inside the install dir are replaced. The launcher does not
+self-update; players keep the launcher exe they already have.
+
+If the GitHub API can't be reached, the launcher falls back to running the
+locally installed game. On a first run with no internet AND no game installed,
+it shows an error and exits.
 
 ## Project layout
 
-```
-WackytownLauncher/
-  WackytownLauncher.csproj   project + publish settings
-  app.manifest               DPI awareness, supportedOS GUIDs
-  Program.cs                 entry point
-  LauncherForm.cs            WinForms UI (status + buttons + progress)
-  UpdateService.cs           GitHub release polling + download + extract
-  README.md                  this file
-  RELEASING.md               how to ship a new game version
-```
+| File                 | Purpose                                              |
+| -------------------- | ---------------------------------------------------- |
+| `Program.cs`         | WinForms entry point.                                |
+| `UpdateForm.cs`      | The "Checking…/Update available/Downloading" dialog. |
+| `UpdateChecker.cs`   | Local version I/O, semver compare, zip extraction.   |
+| `ReleasePuller.cs`   | GitHub Releases API + asset download.                |
+| `LauncherConfig.cs`  | Owner/repo/asset-name constants.                     |
 
-## Configuring the GitHub repo
-
-Before building, edit `UpdateService.cs` and replace the two placeholder
-constants:
-
-```csharp
-public const string Owner = "OWNER_PLACEHOLDER";
-public const string Repo  = "REPO_PLACEHOLDER";
-```
-
-with the real GitHub owner and repository name.
+The owner and repo are baked into `LauncherConfig.cs` (no placeholders).
 
 ## Building
 
-Requires the **.NET 8 SDK** (https://dotnet.microsoft.com/download/dotnet/8.0).
+Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
-cd "C:\Users\wacky\Documents\Ryland\WackytownLauncher"
-dotnet publish -c Release -r win-x64 -o publish
+dotnet publish -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:PublishTrimmed=false
 ```
 
-The csproj already sets `PublishSingleFile=true` and `SelfContained=true`, so
-the resulting `publish\Wackytown Launcher.exe` is a self-contained single-file
-executable that does **not** require .NET to be installed on the user's
-machine.
+Output:
 
-Expected size: ~70-90 MB (self-contained WinForms can't be trimmed
-aggressively without breaking dynamic features). Acceptable as a one-time
-download per user.
+```
+bin\Release\net8.0-windows\win-x64\publish\Wackytown Launcher.exe
+```
 
-## Installing locally for testing
+That single file is what you ship to players.
 
-Copy `publish\Wackytown Launcher.exe` next to `The Wackytown Game.exe` and run
-it. The launcher uses `AppContext.BaseDirectory` (its own folder) as the
-install directory.
+> **`PublishTrimmed=false`** — .NET 8 blocks trimming when Windows Forms is
+> in use (`NETSDK1175`), so the exe lands around **70 MB** rather than the
+> ~25 MB a trimmed self-contained build would give. Going framework-dependent
+> would shrink it to a few MB but require players to pre-install .NET 8.
 
-## Shipping new versions
+## Releasing
 
 See [RELEASING.md](./RELEASING.md).

@@ -1,7 +1,14 @@
+# Build output
 bin/
 obj/
+publish/
+
+# IDE
 *.user
+*.suo
 .vs/
 .idea/
-*.suo
-publish/
+
+# Release staging (zips built locally before `gh release create`)
+release-staging/
+*.zip
